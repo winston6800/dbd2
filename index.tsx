@@ -20,7 +20,7 @@ const Splash: React.FC<{ label: string }> = ({ label }) => (
  */
 const AppGate: React.FC = () => {
   const { user, subscription, loading, subscriptionLoading, refreshSubscription } = useAuth();
-  const [showAuth, setShowAuth] = useState(false);
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | null>(null);
 
   // Handle returning from Stripe checkout.
   useEffect(() => {
@@ -41,10 +41,10 @@ const AppGate: React.FC = () => {
   if (loading) return <Splash label="Checking your credentials…" />;
 
   if (!user) {
-    return showAuth ? (
-      <AuthScreen onBack={() => setShowAuth(false)} />
+    return authMode ? (
+      <AuthScreen initialMode={authMode} onBack={() => setAuthMode(null)} />
     ) : (
-      <Landing onStart={() => setShowAuth(true)} onSignIn={() => setShowAuth(true)} />
+      <Landing onStart={() => setAuthMode('signup')} onSignIn={() => setAuthMode('login')} />
     );
   }
 
