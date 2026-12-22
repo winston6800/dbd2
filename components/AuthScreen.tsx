@@ -14,9 +14,9 @@ type Mode = 'login' | 'signup';
 const inputClass =
   'w-full bg-dark-card border-2 border-white/10 rounded-xl px-4 py-3 text-white text-sm font-bold placeholder:text-gray-600 outline-none focus:border-brand/50';
 
-export const AuthScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
+export const AuthScreen: React.FC<{ onBack?: () => void; initialMode?: Mode }> = ({ onBack, initialMode = 'login' }) => {
   const { signIn, signUp } = useAuth();
-  const [mode, setMode] = useState<Mode>('login');
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -28,9 +28,10 @@ export const AuthScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
     setError(null);
     setLoading(true);
 
+    try {
     if (mode === 'signup') {
       track('signup_started');
-      const { error } = await signUp(email, password);
+      const { error } = await signUp(email.trim(), password);
       if (error) {
         setError(error);
       } else {
@@ -38,11 +39,15 @@ export const AuthScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
         setSignupDone(true);
       }
     } else {
-      const { error } = await signIn(email, password);
+      const { error } = await signIn(email.trim(), password);
       if (error) setError(error);
       else track('signin_completed');
     }
-    setLoading(false);
+    } catch {
+      setError('Unable to connect. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (signupDone) {
@@ -79,19 +84,23 @@ export const AuthScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
           {mode === 'login' ? 'Sign in to get back to the grind.' : 'Create an account and name your growth objective.'}
         </div>
 
-        <input type="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required className={inputClass} />
+        <input type="email" aria-label="Email" autoComplete="email" placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} required className={inputClass} />
         <input
           type="password"
           placeholder="Password"
+          aria-label="Password"
+          autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
           value={password}
           onChange={e => setPassword(e.target.value)}
           required
-          minLength={8}
+          minLength={mode === 'signup' ? 8 : undefined}
           className={`${inputClass} -mt-3`}
         />
 
+        {mode === 'signup' && <p className="text-xs text-gray-400">3 days free, then $20/month. Card required to start the trial; cancel before it ends to avoid a charge.</p>}
+
         {error && (
-          <div className="w-full bg-red-950/60 border-2 border-red-500/60 rounded-xl px-3 py-2.5 text-sm text-red-200 text-left -mt-3">
+          <div role="alert" className="w-full bg-red-950/60 border-2 border-red-500/60 rounded-xl px-3 py-2.5 text-sm text-red-200 text-left -mt-3">
             {error}
           </div>
         )}
@@ -108,6 +117,7 @@ export const AuthScreen: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
           {mode === 'login' ? "Don't have an account? " : 'Already have an account? '}
           <button
             type="button"
+            disabled={loading}
             onClick={() => {
               setMode(mode === 'login' ? 'signup' : 'login');
               setError(null);
